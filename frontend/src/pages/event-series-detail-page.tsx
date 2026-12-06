@@ -249,6 +249,12 @@ export function EventSeriesDetailPage() {
             >
               {t("dashboard.report")}
             </Link>
+            <Link
+              className="rounded-[8px] bg-[var(--color-surface-soft)] px-4 py-3 text-sm font-medium text-slate-800 transition hover:bg-white"
+              to={`/app/printer?series=${series.id}`}
+            >
+              {t("printing.cardPrintingLink")}
+            </Link>
           </div>
         </div>
       </Card>

@@ -31,7 +31,8 @@
       "scanner": "Scanner",
       "reports": "Reports",
       "settings": "Settings",
-      "forms": "Forms"
+      "forms": "Forms",
+      "printer": "Printer"
     },
     "workspace": "Workspace",
     "noActiveOrganization": "No active organization",
@@ -1354,6 +1355,141 @@
       "attendeeRemoved": "Attendee deleted",
       "deletedQuestion": "deleted",
       "confirmDelete": "Delete this response? The attendee record stays."
+    }
+  },
+  "printing": {
+    "eyebrow": "Card printing",
+    "title": "Printer & ID cards",
+    "description": "Choose the printer, paper and what goes on each attendee's ID card. After a QR scan the scanner can ask \"Print ID card?\" and send the card straight to the printer.",
+    "eventSeries": "Event",
+    "noSeries": "Create an event series first, then set up its card layout here.",
+    "readOnly": "Only owners and admins can change print settings. You can still preview and test print.",
+    "discardChanges": "You have unsaved changes. Discard them?",
+    "saved": "Print settings saved",
+    "unsaved": "You have unsaved changes.",
+    "allSaved": "All changes saved.",
+    "revert": "Revert",
+    "saving": "Saving...",
+    "cardPrintingLink": "Card printing",
+    "printer": {
+      "title": "Printer & check-in flow",
+      "name": "Printer name",
+      "nameHint": "Must match the name in Windows Settings > Printers & scanners exactly.",
+      "mode": "After a scan",
+      "modes": {
+        "ask": "Ask \"Print ID card?\"",
+        "auto": "Print automatically",
+        "off": "Don't print"
+      },
+      "copies": "Copies per card",
+      "reprint": "Offer reprint for already checked-in attendees",
+      "reprintDescription": "When someone scans again, show a \"Reprint ID card?\" prompt."
+    },
+    "station": {
+      "title": "Set up the check-in PC",
+      "step1": "In Windows Settings > Printers & scanners, open {{printer}} > Printing preferences and set the paper size to match the card (e.g. A7).",
+      "step2": "Download the print station launcher below and double-click it on the check-in PC. It makes this printer the default and opens the scanner in Chrome (or Edge) with silent printing.",
+      "step3": "Sign in once in the window that opens, choose the session and start scanning.",
+      "step4": "Use Test print to check alignment, then fine-tune with the offsets under Paper.",
+      "note": "Browsers can't choose a printer on their own. The printer above is applied by the launcher. If you open the scanner any other way, the normal print dialog will appear.",
+      "download": "Download launcher (.bat)",
+      "testPrint": "Test print"
+    },
+    "paper": {
+      "title": "Paper",
+      "size": "Paper size",
+      "cr80": "ID card CR80 (54 × 85.6 mm)",
+      "custom": "Custom size",
+      "orientation": "Orientation",
+      "portrait": "Portrait",
+      "landscape": "Landscape",
+      "width": "Width (mm)",
+      "height": "Height (mm)",
+      "offsetX": "Shift right (mm)",
+      "offsetY": "Shift down (mm)",
+      "offsetHint": "Use negative values to shift left/up if the print is off-center.",
+      "font": "Font",
+      "fontHint": "Optional. Leave blank to use a Thai-friendly default (Leelawadee UI / Tahoma).",
+      "border": "Print card outline",
+      "borderDescription": "Helpful while aligning; turn off for the event.",
+      "driverHint": "Changing the size or orientation scales the layout to fit. The printer driver must also support this paper size."
+    },
+    "layout": {
+      "title": "Card layout",
+      "description": "Pick which details are printed and where. Drag boxes on the card to move them; drag the corner dot to resize.",
+      "cardSize": "{{width}} × {{height}} mm",
+      "dragHint": "Preview uses sample data",
+      "elements": "On the card",
+      "empty": "Nothing on the card yet. Add a field below.",
+      "add": "Add to card",
+      "addField": "Add field",
+      "properties": "{{name}} settings",
+      "field": "Field",
+      "prefix": "Prefix",
+      "prefixHint": "Printed before the value, e.g. \"No. \"",
+      "text": "Text",
+      "replaceLogo": "Replace image",
+      "x": "X (mm)",
+      "y": "Y (mm)",
+      "width": "Width (mm)",
+      "height": "Height (mm)",
+      "fontSize": "Font size (pt)",
+      "color": "Color",
+      "align": "Horizontal align",
+      "alignLeft": "Left",
+      "alignCenter": "Center",
+      "alignRight": "Right",
+      "verticalAlign": "Vertical align",
+      "alignTop": "Top",
+      "alignMiddle": "Middle",
+      "alignBottom": "Bottom",
+      "bold": "Bold",
+      "shrinkToFit": "Shrink to fit",
+      "uppercase": "UPPERCASE",
+      "selectHint": "Select an item on the card or in the list to edit it.",
+      "logoTooLarge": "That image is too large. Please use a smaller logo."
+    },
+    "fields": {
+      "fullName": "Full name",
+      "firstName": "First name",
+      "surname": "Surname",
+      "organizationName": "Company / organization",
+      "attendeeType": "Guest type",
+      "attendeeNumber": "Attendee number",
+      "email": "Email",
+      "phone": "Phone",
+      "eventName": "Event name",
+      "sessionTitle": "Session name"
+    },
+    "elementTypes": {
+      "field": "Field",
+      "text": "Text",
+      "qr": "QR code",
+      "photo": "Attendee photo",
+      "logo": "Logo / image"
+    },
+    "dialog": {
+      "title": "Print ID card?",
+      "reprintTitle": "Already checked in. Reprint ID card?",
+      "skip": "Skip",
+      "print": "Print",
+      "printing": "Printing..."
+    },
+    "scanner": {
+      "sentToPrinter": "Card for {{name}} sent to the printer",
+      "stationToggle": "Print ID cards on this device",
+      "on": "Print on",
+      "off": "Print off",
+      "modeOff": "Printing is turned off for this event.",
+      "modeAuto": "Prints automatically to {{printer}} after check-in.",
+      "modeAsk": "Asks \"Print ID card?\" after check-in ({{printer}}).",
+      "settings": "Print settings",
+      "reprint": "Reprint ID card"
+    },
+    "attendee": {
+      "title": "Print ID card",
+      "button": "Print ID card",
+      "editLayout": "Edit card layout"
     }
   }
 }

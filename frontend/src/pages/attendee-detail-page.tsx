@@ -6,10 +6,11 @@ import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 import type { z } from "zod";
-import { CircleCheckBig, CircleX, Mail } from "lucide-react";
+import { CircleCheckBig, CircleX, Mail, Printer } from "lucide-react";
 import { AttendeeTypeSelect } from "../components/attendees/attendee-type-select";
 import { SendQrEmailsModal } from "../components/attendees/send-qr-emails-modal";
 import { BrandBadge } from "../components/brand/brand-badge";
+import { AttendeePrintDialog } from "../components/printing/attendee-print-dialog";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
@@ -46,6 +47,7 @@ export function AttendeeDetailPage() {
   const [imageInputKey, setImageInputKey] = useState(0);
   const [removeProfileImage, setRemoveProfileImage] = useState(false);
   const [sendQrEmailOpen, setSendQrEmailOpen] = useState(false);
+  const [printDialogOpen, setPrintDialogOpen] = useState(false);
   const [qrEmailToast, setQrEmailToast] = useState("");
   const attendeeQuery = useQuery({
     queryKey: ["attendee", id],
@@ -256,14 +258,25 @@ export function AttendeeDetailPage() {
                 )}
               </div>
 
-              <Button
-                className="mt-5 w-full sm:w-auto"
-                icon={<Mail className="size-4" />}
-                onClick={() => setSendQrEmailOpen(true)}
-                type="button"
-              >
-                {t("attendeeDetail.sendQrEmail")}
-              </Button>
+              <div className="mt-5 flex flex-wrap gap-3">
+                <Button
+                  className="w-full sm:w-auto"
+                  icon={<Mail className="size-4" />}
+                  onClick={() => setSendQrEmailOpen(true)}
+                  type="button"
+                >
+                  {t("attendeeDetail.sendQrEmail")}
+                </Button>
+                <Button
+                  className="w-full sm:w-auto"
+                  icon={<Printer className="size-4" />}
+                  onClick={() => setPrintDialogOpen(true)}
+                  type="button"
+                  variant="secondary"
+                >
+                  {t("printing.attendee.button")}
+                </Button>
+              </div>
 
               {qrEmailToast ? (
                 <div className="mt-4 rounded-[8px] border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
@@ -288,6 +301,8 @@ export function AttendeeDetailPage() {
           recipientLabel={`${attendee.firstName} ${attendee.surname}`}
           totalAttendees={1}
         />
+
+        {printDialogOpen ? <AttendeePrintDialog attendee={attendee} onClose={() => setPrintDialogOpen(false)} /> : null}
 
         <Card>
           <div className="flex flex-wrap items-start justify-between gap-6">
