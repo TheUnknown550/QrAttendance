@@ -6,6 +6,7 @@ import {
   Copy,
   Maximize2,
   OctagonAlert,
+  Printer,
   ScanLine,
   Search,
   Share2,
@@ -18,6 +19,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { BrandBadge } from "../components/brand/brand-badge";
+import { PrintCardDialog } from "../components/printing/print-card-dialog";
 import { PhotoCaptureOverlay } from "../components/scanner/photo-capture-overlay";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
@@ -28,6 +30,7 @@ import { Select } from "../components/ui/select";
 import { ThemeToggle } from "../components/ui/theme-toggle";
 import { api, getErrorMessage, unwrapResponse } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { printCards, readStationEnabled, writeStationEnabled, type CardData, type PrintSettings } from "../lib/card-print";
 import { formatDate, resolveMediaUrl } from "../lib/utils";
 import type {
   EventSeries,
@@ -37,6 +40,8 @@ import type {
   ScanResult,
   ScannerShareLink,
 } from "../types/api";
+
+type ScannedAttendee = NonNullable<ScanResult["attendee"]>;
 
 type CheckInPayload = {
   qrToken: string;
@@ -179,6 +184,10 @@ export function ScannerPage() {
   const [expandedImage, setExpandedImage] = useState<{ src: string; alt: string } | null>(null);
   const [manualSearch, setManualSearch] = useState("");
   const [manualPhotoCaptureAttendeeId, setManualPhotoCaptureAttendeeId] = useState<string | null>(null);
+  const [stationEnabled, setStationEnabled] = useState(() => readStationEnabled(!isPublicScanner));
+  const [printJob, setPrintJob] = useState<{ data: CardData; reprint: boolean } | null>(null);
+  const [printNotice, setPrintNotice] = useState("");
+  const printNoticeTimeoutRef = useRef<number | null>(null);
 
   const seriesQuery = useQuery({
     queryKey: ["event-series", auth?.activeOrganizationId],
@@ -224,6 +233,75 @@ export function ScannerPage() {
       unwrapResponse<EventSessionDetail>(await api.get(`/event-series/${currentSeriesId}/sessions/${currentSessionId}`)),
     enabled: !isPublicScanner && Boolean(currentSeriesId) && Boolean(currentSessionId),
   });
+
+  const printSettingsQuery = useQuery({
+    queryKey: ["print-settings", isPublicScanner ? `public:${token}` : currentSeriesId],
+    queryFn: async () =>
+      unwrapResponse<PrintSettings>(
+        await api.get(isPublicScanner ? `/public/scan/${token}/print-settings` : `/event-series/${currentSeriesId}/print-settings`),
+      ),
+    enabled: isPublicScanner ? Boolean(token) : Boolean(currentSeriesId),
+  });
+  const printSettings = printSettingsQuery.data;
+  const printingAvailable = Boolean(printSettings && printSettings.mode !== "off");
+
+  function toggleStation(enabled: boolean) {
+    setStationEnabled(enabled);
+    writeStationEnabled(enabled);
+  }
+
+  function pushPrintNotice(message: string) {
+    setPrintNotice(message);
+    if (printNoticeTimeoutRef.current) window.clearTimeout(printNoticeTimeoutRef.current);
+    printNoticeTimeoutRef.current = window.setTimeout(() => setPrintNotice(""), 3000);
+  }
+
+  function buildCardData(attendee: ScannedAttendee, qrToken: string): CardData {
+    return {
+      ...attendee,
+      qrToken,
+      eventName: currentSeriesName ?? null,
+      sessionTitle: currentSessionTitle ?? null,
+    };
+  }
+
+  /**
+   * After a check-in, prints the attendee's card (auto mode) or opens the "Print ID card?" prompt.
+   * Returns true when a prompt is now open, so callers keep the scanner paused until it closes.
+   */
+  function offerPrint(status: ScanResult["status"], attendee: ScannedAttendee | undefined, qrToken: string) {
+    if (!stationEnabled || !printSettings || printSettings.mode === "off" || !attendee || !qrToken) {
+      return false;
+    }
+
+    const data = buildCardData(attendee, qrToken);
+
+    if (status === "success") {
+      if (printSettings.mode === "auto") {
+        printCards(printSettings, [data]).then(
+          () => pushPrintNotice(t("printing.scanner.sentToPrinter", { name: `${attendee.firstName} ${attendee.surname}` })),
+          (error) => pushPrintNotice(getErrorMessage(error)),
+        );
+        return false;
+      }
+      setPrintJob({ data, reprint: false });
+      return true;
+    }
+
+    if (status === "already_checked_in" && printSettings.offerReprintOnDuplicate) {
+      setPrintJob({ data, reprint: true });
+      return true;
+    }
+
+    return false;
+  }
+
+  function closePrintJob() {
+    setPrintJob(null);
+    if (lastResult?.status !== "found" && !isCapturingPhoto) {
+      setPaused(false);
+    }
+  }
 
   const manualAttendedById = useMemo(
     () => new Map((manualCheckInSessionQuery.data?.attendance ?? []).map((record) => [record.attendeeId, record])),
@@ -276,8 +354,9 @@ export function ScannerPage() {
           attendeeId,
         }),
       ),
-    onSuccess: () => {
+    onSuccess: (_result, attendeeId) => {
       invalidateManualCheckInQueries();
+      offerManualPrint(attendeeId);
     },
   });
 
@@ -290,11 +369,27 @@ export function ScannerPage() {
         await api.post(`/event-series/${currentSeriesId}/sessions/${currentSessionId}/attendance`, formData),
       );
     },
-    onSuccess: () => {
+    onSuccess: (_result, variables) => {
       setManualPhotoCaptureAttendeeId(null);
       invalidateManualCheckInQueries();
+      offerManualPrint(variables.attendeeId);
     },
   });
+
+  function offerManualPrint(attendeeId: string, reprint = false) {
+    const attendee = manualCheckInSessionQuery.data?.allAttendees.find((item) => item.id === attendeeId);
+    if (!attendee) return;
+    if (reprint) {
+      // Explicit reprint from the attendee list always opens the prompt.
+      if (!printSettings || printSettings.mode === "off") return;
+      setPrintJob({ data: buildCardData(attendee, attendee.qrToken), reprint: true });
+      setPaused(true);
+      return;
+    }
+    if (offerPrint("success", attendee, attendee.qrToken)) {
+      setPaused(true);
+    }
+  }
 
   function handleManualMarkAttended(attendeeId: string) {
     if (currentSeriesSettings.requireCheckInPhoto) {
@@ -330,6 +425,9 @@ export function ScannerPage() {
       if (recentTokenTimeoutRef.current) {
         window.clearTimeout(recentTokenTimeoutRef.current);
       }
+      if (printNoticeTimeoutRef.current) {
+        window.clearTimeout(printNoticeTimeoutRef.current);
+      }
     };
   }, []);
 
@@ -351,7 +449,7 @@ export function ScannerPage() {
       isPublicScanner
         ? unwrapResponse<ScanResult>(await api.post(`/public/scan/${token}/lookup`, payload))
         : unwrapResponse<ScanResult>(await api.post("/scan/lookup", payload)),
-    onSuccess: (result) => {
+    onSuccess: (result, variables) => {
       setLastResult(result);
       setPaused(true);
 
@@ -363,6 +461,9 @@ export function ScannerPage() {
       if (resumeTimeoutRef.current) {
         window.clearTimeout(resumeTimeoutRef.current);
       }
+      if (offerPrint(result.status, result.attendee, variables.qrToken)) {
+        return;
+      }
       resumeTimeoutRef.current = window.setTimeout(() => setPaused(false), 2200);
     },
   });
@@ -372,11 +473,14 @@ export function ScannerPage() {
       isPublicScanner
         ? unwrapResponse<ScanResult>(await api.post(`/public/scan/${token}/check-in`, payload))
         : unwrapResponse<ScanResult>(await api.post("/scan/check-in", payload)),
-    onSuccess: (result) => {
+    onSuccess: (result, variables) => {
       setLastResult(result);
       setPaused(true);
       if (resumeTimeoutRef.current) {
         window.clearTimeout(resumeTimeoutRef.current);
+      }
+      if (offerPrint(result.status, result.attendee, variables.qrToken)) {
+        return;
       }
       resumeTimeoutRef.current = window.setTimeout(() => setPaused(false), 2200);
     },
@@ -389,12 +493,15 @@ export function ScannerPage() {
       formData.append("photo", photo, "check-in.jpg");
       return unwrapResponse<ScanResult>(await api.post(`/public/scan/${token}/check-in-with-photo`, formData));
     },
-    onSuccess: (result) => {
+    onSuccess: (result, variables) => {
       setIsCapturingPhoto(false);
       setLastResult(result);
       setPaused(true);
       if (resumeTimeoutRef.current) {
         window.clearTimeout(resumeTimeoutRef.current);
+      }
+      if (offerPrint(result.status, result.attendee, variables.qrToken)) {
+        return;
       }
       resumeTimeoutRef.current = window.setTimeout(() => setPaused(false), 2200);
     },
@@ -522,6 +629,22 @@ export function ScannerPage() {
     return (
       <div className="fixed inset-0 z-50 bg-black">
         <div className="fixed right-3 top-3 z-50 flex items-center gap-2 lg:right-6 lg:top-6">
+          {printingAvailable ? (
+            <button
+              aria-pressed={stationEnabled}
+              className={
+                stationEnabled
+                  ? "flex h-9 items-center gap-1.5 rounded-full bg-amber-500 px-3 text-xs font-semibold text-white"
+                  : "flex h-9 items-center gap-1.5 rounded-full bg-white/15 px-3 text-xs font-semibold text-white/80"
+              }
+              onClick={() => toggleStation(!stationEnabled)}
+              title={t("printing.scanner.stationToggle")}
+              type="button"
+            >
+              <Printer className="size-4" />
+              {stationEnabled ? t("printing.scanner.on") : t("printing.scanner.off")}
+            </button>
+          ) : null}
           <LanguageToggle />
           <ThemeToggle />
         </div>
@@ -655,6 +778,16 @@ export function ScannerPage() {
           />
         ) : null}
 
+        {printNotice ? (
+          <div className="absolute inset-x-4 top-20 z-[60] rounded-xl bg-slate-900/90 px-4 py-3 text-center text-sm text-white">
+            {printNotice}
+          </div>
+        ) : null}
+
+        {printJob && printSettings ? (
+          <PrintCardDialog data={printJob.data} onClose={closePrintJob} reprint={printJob.reprint} settings={printSettings} />
+        ) : null}
+
         {expandedImage ? <ImageLightbox image={expandedImage} onClose={() => setExpandedImage(null)} /> : null}
       </div>
     );
@@ -747,6 +880,41 @@ export function ScannerPage() {
             </div>
             {shareFeedback ? <p className="mt-3 text-xs font-medium text-emerald-700">{shareFeedback}</p> : null}
           </div>
+        ) : null}
+
+        {currentSeriesId ? (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[8px] bg-[var(--color-surface-soft)] px-4 py-3">
+            <label className="flex min-w-0 cursor-pointer items-start gap-3">
+              <input
+                checked={stationEnabled}
+                className="mt-1 size-4 accent-amber-600"
+                disabled={!printingAvailable}
+                onChange={(event) => toggleStation(event.target.checked)}
+                type="checkbox"
+              />
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-slate-900">{t("printing.scanner.stationToggle")}</span>
+                <span className="mt-0.5 block text-xs text-slate-500">
+                  {!printSettings
+                    ? t("common.loading")
+                    : printSettings.mode === "off"
+                      ? t("printing.scanner.modeOff")
+                      : printSettings.mode === "auto"
+                        ? t("printing.scanner.modeAuto", { printer: printSettings.printerName })
+                        : t("printing.scanner.modeAsk", { printer: printSettings.printerName })}
+                </span>
+              </span>
+            </label>
+            <Link to={`/app/printer?series=${currentSeriesId}`}>
+              <Button icon={<Printer className="size-4" />} type="button" variant="ghost">
+                {t("printing.scanner.settings")}
+              </Button>
+            </Link>
+          </div>
+        ) : null}
+
+        {printNotice ? (
+          <p className="mt-4 rounded-[8px] bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">{printNotice}</p>
         ) : null}
 
         <div className="mt-6 overflow-hidden rounded-[10px] bg-[var(--color-surface-soft)] p-3">
@@ -925,9 +1093,22 @@ export function ScannerPage() {
                     </div>
 
                     {attendanceRecord ? (
-                      <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
-                        {t("session.attended")}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        {printingAvailable && stationEnabled ? (
+                          <button
+                            aria-label={t("printing.scanner.reprint")}
+                            className="rounded-[8px] p-2 text-slate-500 transition hover:bg-white hover:text-amber-700"
+                            onClick={() => offerManualPrint(attendee.id, true)}
+                            title={t("printing.scanner.reprint")}
+                            type="button"
+                          >
+                            <Printer className="size-4" />
+                          </button>
+                        ) : null}
+                        <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
+                          {t("session.attended")}
+                        </span>
+                      </div>
                     ) : (
                       <Button
                         disabled={manualMarkAttendedMutation.isPending || manualMarkAttendedWithPhotoMutation.isPending}
@@ -984,6 +1165,11 @@ export function ScannerPage() {
               : ""
           }
         />
+      ) : null}
+
+
+      {printJob && printSettings ? (
+        <PrintCardDialog data={printJob.data} onClose={closePrintJob} reprint={printJob.reprint} settings={printSettings} />
       ) : null}
 
       {expandedImage ? <ImageLightbox image={expandedImage} onClose={() => setExpandedImage(null)} /> : null}

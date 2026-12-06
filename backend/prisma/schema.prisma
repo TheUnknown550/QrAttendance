@@ -178,10 +178,21 @@ model EventSeries {
   updatedAt              DateTime       @updatedAt
   sessions               EventSession[]
   forms                  Form[]
+  printSettings          EventPrintSettings?
 
   @@index([organizationId])
   @@unique([organizationId, name])
   @@map("event_series")
+}
+
+model EventPrintSettings {
+  eventSeriesId String      @id @db.Uuid
+  eventSeries   EventSeries @relation(fields: [eventSeriesId], references: [id], onDelete: Cascade)
+  settings      Json
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@map("event_print_settings")
 }
 
 model EventSession {

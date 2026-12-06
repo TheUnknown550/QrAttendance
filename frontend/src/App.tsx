@@ -24,6 +24,7 @@ const LandingPage = lazy(() => import("./pages/landing-page").then((module) => (
 const LoginPage = lazy(() => import("./pages/login-page").then((module) => ({ default: module.LoginPage })));
 const OnboardingPage = lazy(() => import("./pages/onboarding-page").then((module) => ({ default: module.OnboardingPage })));
 const OrganizationSettingsPage = lazy(() => import("./pages/organization-settings-page").then((module) => ({ default: module.OrganizationSettingsPage })));
+const PrinterSettingsPage = lazy(() => import("./pages/printer-settings-page").then((module) => ({ default: module.PrinterSettingsPage })));
 const PrivacyPolicyPage = lazy(() => import("./pages/privacy-policy-page").then((module) => ({ default: module.PrivacyPolicyPage })));
 const PublicFormPage = lazy(() => import("./pages/public-form-page").then((module) => ({ default: module.PublicFormPage })));
 const RegisterPage = lazy(() => import("./pages/register-page").then((module) => ({ default: module.RegisterPage })));
@@ -67,6 +68,7 @@ function App() {
               <Route path="forms" element={<FormsListPage />} />
               <Route path="forms/:id" element={<FormBuilderPage />} />
               <Route path="scanner" element={<ScannerPage />} />
+              <Route path="printer" element={<PrinterSettingsPage />} />
               <Route path="reports" element={<ReportsPage />} />
               <Route path="reports/event-series/:id" element={<AttendanceReportPage />} />
             </Route>

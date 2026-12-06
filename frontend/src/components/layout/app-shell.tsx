@@ -5,6 +5,7 @@ import {
   ClipboardList,
   OctagonAlert,
   LogOut,
+  Printer,
   Settings2,
   PlusCircle,
   Radio,
@@ -46,6 +47,7 @@ export function AppShell() {
     { to: "/app/attendees", label: t("appShell.nav.attendees"), icon: Users },
     { to: "/app/forms", label: t("appShell.nav.forms"), icon: ClipboardList },
     { to: "/app/scanner", label: t("appShell.nav.scanner"), icon: Radio },
+    { to: "/app/printer", label: t("appShell.nav.printer"), icon: Printer },
     { to: "/app/reports", label: t("appShell.nav.reports"), icon: Sheet },
     { to: "/app/settings/account", label: t("appShell.nav.settings"), icon: Settings2 },
   ];
