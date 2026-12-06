@@ -1,6 +1,7 @@
 import { Printer } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { getErrorMessage } from "../../lib/api";
 import { printCards, type CardData, type PrintSettings } from "../../lib/card-print";
 import { Button } from "../ui/button";
 import { CardPreview } from "./card-preview";
@@ -9,11 +10,14 @@ type PrintCardDialogProps = {
   settings: PrintSettings;
   data: CardData;
   reprint?: boolean;
+  /** "local" prints on this device; "station" hands the card to the print station via onSend. */
+  target?: "local" | "station";
+  onSend?: () => Promise<void>;
   onClose: () => void;
 };
 
 /** "Print ID card?" prompt shown after a successful scan. */
-export function PrintCardDialog({ settings, data, reprint, onClose }: PrintCardDialogProps) {
+export function PrintCardDialog({ settings, data, reprint, target = "local", onSend, onClose }: PrintCardDialogProps) {
   const { t } = useTranslation();
   const [isPrinting, setIsPrinting] = useState(false);
   const [error, setError] = useState("");
@@ -22,10 +26,14 @@ export function PrintCardDialog({ settings, data, reprint, onClose }: PrintCardD
     setIsPrinting(true);
     setError("");
     try {
-      await printCards(settings, [data]);
+      if (target === "station" && onSend) {
+        await onSend();
+      } else {
+        await printCards(settings, [data]);
+      }
       onClose();
     } catch (printError) {
-      setError(printError instanceof Error ? printError.message : String(printError));
+      setError(getErrorMessage(printError));
     } finally {
       setIsPrinting(false);
     }
@@ -65,7 +73,13 @@ export function PrintCardDialog({ settings, data, reprint, onClose }: PrintCardD
             onClick={() => void handlePrint()}
             type="button"
           >
-            {isPrinting ? t("printing.dialog.printing") : t("printing.dialog.print")}
+            {isPrinting
+              ? target === "station"
+                ? t("printing.dialog.sending")
+                : t("printing.dialog.printing")
+              : target === "station"
+                ? t("printing.dialog.send")
+                : t("printing.dialog.print")}
           </Button>
         </div>
       </div>

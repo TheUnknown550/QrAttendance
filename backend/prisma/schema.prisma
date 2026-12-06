@@ -43,6 +43,14 @@ enum FormItemType {
   PHOTO
 }
 
+enum PrintJobStatus {
+  PENDING
+  CLAIMED
+  PRINTED
+  FAILED
+  EXPIRED
+}
+
 enum AttendeeSystemField {
   FIRST_NAME
   SURNAME
@@ -117,6 +125,7 @@ model Organization {
   eventSeries         EventSeries[]
   attendeeTypes       AttendeeType[]
   forms               Form[]
+  printJobs           PrintJob[]
   requireAttendeeEmail  Boolean @default(false) @map("require_attendee_email")
   requireAttendeePhone  Boolean @default(false) @map("require_attendee_phone")
   requireAttendeeNumber Boolean @default(false) @map("require_attendee_number")
@@ -179,6 +188,7 @@ model EventSeries {
   sessions               EventSession[]
   forms                  Form[]
   printSettings          EventPrintSettings?
+  printJobs              PrintJob[]
 
   @@index([organizationId])
   @@unique([organizationId, name])
@@ -193,6 +203,26 @@ model EventPrintSettings {
   updatedAt     DateTime    @updatedAt
 
   @@map("event_print_settings")
+}
+
+model PrintJob {
+  id             String         @id @default(uuid()) @db.Uuid
+  organizationId String         @map("organization_id") @db.Uuid
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  eventSeriesId  String         @map("event_series_id") @db.Uuid
+  eventSeries    EventSeries    @relation(fields: [eventSeriesId], references: [id], onDelete: Cascade)
+  attendeeId     String         @map("attendee_id") @db.Uuid
+  status         PrintJobStatus @default(PENDING)
+  source         String
+  cardData       Json           @map("card_data")
+  error          String?
+  createdAt      DateTime       @default(now()) @map("created_at")
+  claimedAt      DateTime?      @map("claimed_at")
+  completedAt    DateTime?      @map("completed_at")
+
+  @@index([organizationId, status, createdAt])
+  @@index([eventSeriesId])
+  @@map("print_jobs")
 }
 
 model EventSession {

@@ -1388,12 +1388,13 @@
     "station": {
       "title": "Set up the check-in PC",
       "step1": "In Windows Settings > Printers & scanners, open {{printer}} > Printing preferences and set the paper size to match the card (e.g. A7).",
-      "step2": "Download the print station launcher below and double-click it on the check-in PC. It makes this printer the default and opens the scanner in Chrome (or Edge) with silent printing.",
-      "step3": "Sign in once in the window that opens, choose the session and start scanning.",
+      "step2": "Download the print station launcher below and double-click it on the check-in PC. It makes this printer the default and opens the Print station page in Chrome (or Edge) with silent printing.",
+      "step3": "Sign in once in the window that opens and leave the Print station page open. Cards scanned on phones (shared scanner links) print here automatically.",
       "step4": "Use Test print to check alignment, then fine-tune with the offsets under Paper.",
       "note": "Browsers can't choose a printer on their own. The printer above is applied by the launcher. If you open the scanner any other way, the normal print dialog will appear.",
       "download": "Download launcher (.bat)",
-      "testPrint": "Test print"
+      "testPrint": "Test print",
+      "open": "Open print station"
     },
     "paper": {
       "title": "Paper",
@@ -1473,23 +1474,68 @@
       "reprintTitle": "Already checked in. Reprint ID card?",
       "skip": "Skip",
       "print": "Print",
-      "printing": "Printing..."
+      "printing": "Printing...",
+      "send": "Send to printer",
+      "sending": "Sending..."
     },
     "scanner": {
       "sentToPrinter": "Card for {{name}} sent to the printer",
-      "stationToggle": "Print ID cards on this device",
-      "on": "Print on",
-      "off": "Print off",
       "modeOff": "Printing is turned off for this event.",
-      "modeAuto": "Prints automatically to {{printer}} after check-in.",
-      "modeAsk": "Asks \"Print ID card?\" after check-in ({{printer}}).",
       "settings": "Print settings",
-      "reprint": "Reprint ID card"
+      "reprint": "Reprint ID card",
+      "sentToStation": "Card for {{name}} sent to the print station",
+      "deviceMode": "Card printing on this device",
+      "shortStation": "Print station",
+      "shortLocal": "Print here",
+      "shortOff": "Print off",
+      "modeLocal": "This device prints (connected to the printer)",
+      "modeStation": "Send cards to the print station",
+      "modeDeviceOff": "Don't print from this device",
+      "localStationOnline": "Printing here, including cards sent from phones for this event ({{count}} printed).",
+      "localHint": "Cards print on this computer's default printer.",
+      "stationHint": "Cards are sent to the PC running the Print station page.",
+      "offHint": "No print prompt on this device."
     },
     "attendee": {
       "title": "Print ID card",
       "button": "Print ID card",
-      "editLayout": "Edit card layout"
+      "editLayout": "Edit card layout",
+      "sent": "Sent to the print station.",
+      "sendToStation": "Send to print station",
+      "printHere": "Print here"
+    }
+  },
+  "printStation": {
+    "eyebrow": "Card printing",
+    "title": "Print station",
+    "description": "Keep this page open on the PC connected to the printer. Cards sent from phones and other scanners print here automatically.",
+    "eventFilter": "Print cards for",
+    "allEvents": "All events",
+    "paused": "Paused",
+    "printing": "Printing {{name}}...",
+    "ready": "Ready, waiting for cards",
+    "connecting": "Connecting...",
+    "printedCount": "{{count}} printed this session",
+    "lastChecked": "last checked {{time}}",
+    "pause": "Pause",
+    "resume": "Resume",
+    "tipKeepOpen": "Keep this window open (minimizing is fine). Jobs that wait more than 10 minutes expire so old cards don't print late.",
+    "tipKiosk": "Open this page with the print station launcher so cards print without a dialog. Otherwise a print dialog appears for each card.",
+    "tipPhones": "On phones, open the shared scanner link and keep Print station selected (printer button at the top right).",
+    "recent": "Recent print jobs",
+    "empty": "No print jobs yet. Scan a QR code on a phone to send one here.",
+    "retry": "Retry",
+    "printAgain": "Print again",
+    "source": {
+      "phone": "Phone",
+      "scanner": "Scanner"
+    },
+    "status": {
+      "PENDING": "Waiting",
+      "CLAIMED": "Printing",
+      "PRINTED": "Printed",
+      "FAILED": "Failed",
+      "EXPIRED": "Expired"
     }
   }
 }

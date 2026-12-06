@@ -10,6 +10,7 @@ import {
   organizationsRouter,
   publicOrganizationsRouter,
 } from "../modules/organizations/organizations.routes";
+import { printJobsRouter } from "../modules/print-jobs/print-jobs.routes";
 import { reportsRouter } from "../modules/reports/reports.routes";
 import { publicScanRouter, scanRouter } from "../modules/scan/scan.routes";
 import { successResponse } from "../utils/api-response";
@@ -51,5 +52,6 @@ router.use("/attendee-types", attendeeTypesRouter);
 router.use("/scan", scanRouter);
 router.use("/reports", reportsRouter);
 router.use("/forms", formsRouter);
+router.use("/print-jobs", printJobsRouter);
 
 export { router };

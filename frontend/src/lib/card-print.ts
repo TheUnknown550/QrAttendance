@@ -315,26 +315,54 @@ export function getSampleCardData(eventName?: string | null): CardData {
   };
 }
 
-// --- Print station (per device) -------------------------------------------------------------
+// --- Device print mode -----------------------------------------------------------------------
 
-const STATION_KEY = "eventqr-print-station";
+/**
+ * How this device handles cards after a check-in:
+ * - "local": this device is connected to the printer and prints itself (also prints jobs sent by phones)
+ * - "station": send the card to the print station PC
+ * - "off": don't print from this device
+ */
+export type DevicePrintMode = "local" | "station" | "off";
 
-export function readStationEnabled(defaultValue: boolean) {
+export function readDevicePrintMode(storageKey: string, defaultMode: DevicePrintMode): DevicePrintMode {
   try {
-    const value = window.localStorage.getItem(STATION_KEY);
-    return value == null ? defaultValue : value === "1";
+    const value = window.localStorage.getItem(storageKey);
+    if (value === "local" || value === "station" || value === "off") return value;
   } catch {
-    return defaultValue;
+    // Storage blocked; fall back to the default.
+  }
+  return defaultMode;
+}
+
+/** Separate keys so a PC running the signed-in scanner and a phone link keep independent choices. */
+export const DEVICE_MODE_KEYS = {
+  app: "eventqr-print-mode-app",
+  phone: "eventqr-print-mode-phone",
+} as const;
+
+export function writeDevicePrintMode(storageKey: string, mode: DevicePrintMode) {
+  try {
+    window.localStorage.setItem(storageKey, mode);
+  } catch {
+    // Storage blocked; the choice just won't persist.
   }
 }
 
-export function writeStationEnabled(enabled: boolean) {
-  try {
-    window.localStorage.setItem(STATION_KEY, enabled ? "1" : "0");
-  } catch {
-    // Storage blocked; the toggle just won't persist.
-  }
-}
+export type PrintJobStatus = "PENDING" | "CLAIMED" | "PRINTED" | "FAILED" | "EXPIRED";
+
+export type PrintJob = {
+  id: string;
+  eventSeriesId: string;
+  attendeeId: string;
+  status: PrintJobStatus;
+  source: string;
+  cardData: CardData;
+  error: string | null;
+  createdAt: string;
+  claimedAt: string | null;
+  completedAt: string | null;
+};
 
 // --- Windows launcher -----------------------------------------------------------------------
 

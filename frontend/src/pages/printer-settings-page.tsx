@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Download,
   ImageIcon,
+  MonitorSmartphone,
   Plus,
   Printer,
   QrCode,
@@ -16,7 +17,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { CardPreview } from "../components/printing/card-preview";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
@@ -449,8 +450,8 @@ export function PrinterSettingsPage() {
 
   function downloadLauncher() {
     if (!draft) return;
-    const scannerUrl = `${window.location.origin}/app/scanner`;
-    downloadTextFile("EventQR-Print-Station.bat", buildLauncherScript(draft.printerName, scannerUrl));
+    const stationUrl = `${window.location.origin}/app/print-station`;
+    downloadTextFile("EventQR-Print-Station.bat", buildLauncherScript(draft.printerName, stationUrl));
   }
 
   async function testPrint() {
@@ -619,6 +620,11 @@ export function PrinterSettingsPage() {
                   <Button icon={<Printer className="size-4" />} onClick={() => void testPrint()} type="button" variant="secondary">
                     {t("printing.station.testPrint")}
                   </Button>
+                  <Link to="/app/print-station">
+                    <Button icon={<MonitorSmartphone className="size-4" />} type="button" variant="secondary">
+                      {t("printing.station.open")}
+                    </Button>
+                  </Link>
                 </div>
               </div>
             </Card>

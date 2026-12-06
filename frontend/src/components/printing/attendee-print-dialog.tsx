@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Printer } from "lucide-react";
+import { Printer, Send } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -18,6 +18,8 @@ export function AttendeePrintDialog({ attendee, onClose }: { attendee: AttendeeD
   const { auth } = useAuth();
   const [seriesId, setSeriesId] = useState(attendee.attendance[0]?.eventSession.eventSeries.id ?? "");
   const [isPrinting, setIsPrinting] = useState(false);
+  const [isSending, setIsSending] = useState(false);
+  const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
 
   const seriesQuery = useQuery({
@@ -54,6 +56,20 @@ export function AttendeePrintDialog({ attendee, onClose }: { attendee: AttendeeD
     }
   }
 
+  async function handleSend() {
+    setIsSending(true);
+    setError("");
+    setSent(false);
+    try {
+      unwrapResponse(await api.post("/print-jobs", { attendeeId: attendee.id, eventSeriesId: effectiveSeriesId }));
+      setSent(true);
+    } catch (sendError) {
+      setError(getErrorMessage(sendError));
+    } finally {
+      setIsSending(false);
+    }
+  }
+
   return (
     <Dialog className="max-w-md" onClose={onClose} open title={t("printing.attendee.title")}>
       <label className="block">
@@ -78,19 +94,33 @@ export function AttendeePrintDialog({ attendee, onClose }: { attendee: AttendeeD
       </div>
 
       {error ? <p className="mt-4 rounded-[8px] bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p> : null}
+      {sent ? (
+        <p className="mt-4 rounded-[8px] bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{t("printing.attendee.sent")}</p>
+      ) : null}
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
         <Link className="text-sm font-medium text-amber-700 hover:text-amber-800" to={`/app/printer?series=${effectiveSeriesId}`}>
           {t("printing.attendee.editLayout")}
         </Link>
-        <Button
-          disabled={!settingsQuery.data || isPrinting}
-          icon={<Printer className="size-4" />}
-          onClick={() => void handlePrint()}
-          type="button"
-        >
-          {isPrinting ? t("printing.dialog.printing") : t("printing.dialog.print")}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            disabled={!settingsQuery.data || isSending}
+            icon={<Send className="size-4" />}
+            onClick={() => void handleSend()}
+            type="button"
+            variant="secondary"
+          >
+            {isSending ? t("printing.dialog.sending") : t("printing.attendee.sendToStation")}
+          </Button>
+          <Button
+            disabled={!settingsQuery.data || isPrinting}
+            icon={<Printer className="size-4" />}
+            onClick={() => void handlePrint()}
+            type="button"
+          >
+            {isPrinting ? t("printing.dialog.printing") : t("printing.attendee.printHere")}
+          </Button>
+        </div>
       </div>
     </Dialog>
   );

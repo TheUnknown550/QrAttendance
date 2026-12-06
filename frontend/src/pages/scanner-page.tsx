@@ -30,7 +30,16 @@ import { Select } from "../components/ui/select";
 import { ThemeToggle } from "../components/ui/theme-toggle";
 import { api, getErrorMessage, unwrapResponse } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { printCards, readStationEnabled, writeStationEnabled, type CardData, type PrintSettings } from "../lib/card-print";
+import {
+  DEVICE_MODE_KEYS,
+  printCards,
+  readDevicePrintMode,
+  writeDevicePrintMode,
+  type CardData,
+  type DevicePrintMode,
+  type PrintSettings,
+} from "../lib/card-print";
+import { usePrintStation } from "../lib/print-station";
 import { formatDate, resolveMediaUrl } from "../lib/utils";
 import type {
   EventSeries,
@@ -184,8 +193,12 @@ export function ScannerPage() {
   const [expandedImage, setExpandedImage] = useState<{ src: string; alt: string } | null>(null);
   const [manualSearch, setManualSearch] = useState("");
   const [manualPhotoCaptureAttendeeId, setManualPhotoCaptureAttendeeId] = useState<string | null>(null);
-  const [stationEnabled, setStationEnabled] = useState(() => readStationEnabled(!isPublicScanner));
-  const [printJob, setPrintJob] = useState<{ data: CardData; reprint: boolean } | null>(null);
+  const deviceModeKey = isPublicScanner ? DEVICE_MODE_KEYS.phone : DEVICE_MODE_KEYS.app;
+  // Phones send cards to the print station by default; the signed-in scanner (e.g. the PC opened by the launcher) prints itself.
+  const [deviceMode, setDeviceMode] = useState<DevicePrintMode>(() =>
+    readDevicePrintMode(deviceModeKey, isPublicScanner ? "station" : "local"),
+  );
+  const [printJob, setPrintJob] = useState<{ data: CardData; reprint: boolean; attendeeId: string } | null>(null);
   const [printNotice, setPrintNotice] = useState("");
   const printNoticeTimeoutRef = useRef<number | null>(null);
 
@@ -245,9 +258,29 @@ export function ScannerPage() {
   const printSettings = printSettingsQuery.data;
   const printingAvailable = Boolean(printSettings && printSettings.mode !== "off");
 
-  function toggleStation(enabled: boolean) {
-    setStationEnabled(enabled);
-    writeStationEnabled(enabled);
+  // A signed-in scanner that prints locally also acts as the print station for phones scanning this event.
+  const station = usePrintStation({
+    enabled: !isPublicScanner && deviceMode === "local" && printingAvailable && Boolean(currentSeriesId),
+    eventSeriesId: currentSeriesId,
+  });
+
+  function changeDeviceMode(mode: DevicePrintMode) {
+    setDeviceMode(mode);
+    writeDevicePrintMode(deviceModeKey, mode);
+  }
+
+  async function sendToStation(attendeeId: string, qrToken: string) {
+    if (isPublicScanner) {
+      unwrapResponse(await api.post(`/public/scan/${token}/print-jobs`, { qrToken }));
+    } else {
+      unwrapResponse(
+        await api.post("/print-jobs", {
+          attendeeId,
+          eventSeriesId: currentSeriesId,
+          eventSessionId: currentSessionId || undefined,
+        }),
+      );
+    }
   }
 
   function pushPrintNotice(message: string) {
@@ -270,7 +303,7 @@ export function ScannerPage() {
    * Returns true when a prompt is now open, so callers keep the scanner paused until it closes.
    */
   function offerPrint(status: ScanResult["status"], attendee: ScannedAttendee | undefined, qrToken: string) {
-    if (!stationEnabled || !printSettings || printSettings.mode === "off" || !attendee || !qrToken) {
+    if (deviceMode === "off" || !printSettings || printSettings.mode === "off" || !attendee || !qrToken) {
       return false;
     }
 
@@ -278,18 +311,25 @@ export function ScannerPage() {
 
     if (status === "success") {
       if (printSettings.mode === "auto") {
-        printCards(printSettings, [data]).then(
-          () => pushPrintNotice(t("printing.scanner.sentToPrinter", { name: `${attendee.firstName} ${attendee.surname}` })),
+        const name = `${attendee.firstName} ${attendee.surname}`;
+        const work = deviceMode === "station" ? sendToStation(attendee.id, qrToken) : printCards(printSettings, [data]);
+        work.then(
+          () =>
+            pushPrintNotice(
+              deviceMode === "station"
+                ? t("printing.scanner.sentToStation", { name })
+                : t("printing.scanner.sentToPrinter", { name }),
+            ),
           (error) => pushPrintNotice(getErrorMessage(error)),
         );
         return false;
       }
-      setPrintJob({ data, reprint: false });
+      setPrintJob({ data, reprint: false, attendeeId: attendee.id });
       return true;
     }
 
     if (status === "already_checked_in" && printSettings.offerReprintOnDuplicate) {
-      setPrintJob({ data, reprint: true });
+      setPrintJob({ data, reprint: true, attendeeId: attendee.id });
       return true;
     }
 
@@ -382,7 +422,8 @@ export function ScannerPage() {
     if (reprint) {
       // Explicit reprint from the attendee list always opens the prompt.
       if (!printSettings || printSettings.mode === "off") return;
-      setPrintJob({ data: buildCardData(attendee, attendee.qrToken), reprint: true });
+      if (deviceMode === "off") return;
+      setPrintJob({ data: buildCardData(attendee, attendee.qrToken), reprint: true, attendeeId: attendee.id });
       setPaused(true);
       return;
     }
@@ -630,20 +671,26 @@ export function ScannerPage() {
       <div className="fixed inset-0 z-50 bg-black">
         <div className="fixed right-3 top-3 z-50 flex items-center gap-2 lg:right-6 lg:top-6">
           {printingAvailable ? (
-            <button
-              aria-pressed={stationEnabled}
+            <label
               className={
-                stationEnabled
-                  ? "flex h-9 items-center gap-1.5 rounded-full bg-amber-500 px-3 text-xs font-semibold text-white"
-                  : "flex h-9 items-center gap-1.5 rounded-full bg-white/15 px-3 text-xs font-semibold text-white/80"
+                deviceMode === "off"
+                  ? "flex h-9 items-center gap-1.5 rounded-full bg-white/15 pl-3 pr-1 text-xs font-semibold text-white/80"
+                  : "flex h-9 items-center gap-1.5 rounded-full bg-amber-500 pl-3 pr-1 text-xs font-semibold text-white"
               }
-              onClick={() => toggleStation(!stationEnabled)}
-              title={t("printing.scanner.stationToggle")}
-              type="button"
+              title={t("printing.scanner.deviceMode")}
             >
-              <Printer className="size-4" />
-              {stationEnabled ? t("printing.scanner.on") : t("printing.scanner.off")}
-            </button>
+              <Printer className="size-4 shrink-0" />
+              <select
+                aria-label={t("printing.scanner.deviceMode")}
+                className="h-full cursor-pointer appearance-none bg-transparent pr-2 text-xs font-semibold outline-none"
+                onChange={(event) => changeDeviceMode(event.target.value as DevicePrintMode)}
+                value={deviceMode}
+              >
+                <option className="text-slate-900" value="station">{t("printing.scanner.shortStation")}</option>
+                <option className="text-slate-900" value="local">{t("printing.scanner.shortLocal")}</option>
+                <option className="text-slate-900" value="off">{t("printing.scanner.shortOff")}</option>
+              </select>
+            </label>
           ) : null}
           <LanguageToggle />
           <ThemeToggle />
@@ -785,7 +832,17 @@ export function ScannerPage() {
         ) : null}
 
         {printJob && printSettings ? (
-          <PrintCardDialog data={printJob.data} onClose={closePrintJob} reprint={printJob.reprint} settings={printSettings} />
+          <PrintCardDialog
+            data={printJob.data}
+            onClose={closePrintJob}
+            onSend={async () => {
+              await sendToStation(printJob.attendeeId, printJob.data.qrToken);
+              pushPrintNotice(t("printing.scanner.sentToStation", { name: `${printJob.data.firstName} ${printJob.data.surname}` }));
+            }}
+            reprint={printJob.reprint}
+            settings={printSettings}
+            target={deviceMode === "station" ? "station" : "local"}
+          />
         ) : null}
 
         {expandedImage ? <ImageLightbox image={expandedImage} onClose={() => setExpandedImage(null)} /> : null}
@@ -884,27 +941,33 @@ export function ScannerPage() {
 
         {currentSeriesId ? (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[8px] bg-[var(--color-surface-soft)] px-4 py-3">
-            <label className="flex min-w-0 cursor-pointer items-start gap-3">
-              <input
-                checked={stationEnabled}
-                className="mt-1 size-4 accent-amber-600"
-                disabled={!printingAvailable}
-                onChange={(event) => toggleStation(event.target.checked)}
-                type="checkbox"
-              />
-              <span className="min-w-0">
-                <span className="block text-sm font-semibold text-slate-900">{t("printing.scanner.stationToggle")}</span>
-                <span className="mt-0.5 block text-xs text-slate-500">
-                  {!printSettings
-                    ? t("common.loading")
-                    : printSettings.mode === "off"
-                      ? t("printing.scanner.modeOff")
-                      : printSettings.mode === "auto"
-                        ? t("printing.scanner.modeAuto", { printer: printSettings.printerName })
-                        : t("printing.scanner.modeAsk", { printer: printSettings.printerName })}
-                </span>
-              </span>
-            </label>
+            <div className="min-w-0 flex-1">
+              <label className="block max-w-sm">
+                <span className="mb-1.5 block text-sm font-semibold text-slate-900">{t("printing.scanner.deviceMode")}</span>
+                <Select
+                  disabled={!printingAvailable}
+                  onChange={(event) => changeDeviceMode(event.target.value as DevicePrintMode)}
+                  value={deviceMode}
+                >
+                  <option value="local">{t("printing.scanner.modeLocal")}</option>
+                  <option value="station">{t("printing.scanner.modeStation")}</option>
+                  <option value="off">{t("printing.scanner.modeDeviceOff")}</option>
+                </Select>
+              </label>
+              <p className="mt-1.5 text-xs text-slate-500">
+                {!printSettings
+                  ? t("common.loading")
+                  : printSettings.mode === "off"
+                    ? t("printing.scanner.modeOff")
+                    : deviceMode === "local"
+                      ? station.online
+                        ? t("printing.scanner.localStationOnline", { count: station.printedCount })
+                        : t("printing.scanner.localHint")
+                      : deviceMode === "station"
+                        ? t("printing.scanner.stationHint")
+                        : t("printing.scanner.offHint")}
+              </p>
+            </div>
             <Link to={`/app/printer?series=${currentSeriesId}`}>
               <Button icon={<Printer className="size-4" />} type="button" variant="ghost">
                 {t("printing.scanner.settings")}
@@ -1094,7 +1157,7 @@ export function ScannerPage() {
 
                     {attendanceRecord ? (
                       <div className="flex items-center gap-2">
-                        {printingAvailable && stationEnabled ? (
+                        {printingAvailable && deviceMode !== "off" ? (
                           <button
                             aria-label={t("printing.scanner.reprint")}
                             className="rounded-[8px] p-2 text-slate-500 transition hover:bg-white hover:text-amber-700"
@@ -1169,7 +1232,17 @@ export function ScannerPage() {
 
 
       {printJob && printSettings ? (
-        <PrintCardDialog data={printJob.data} onClose={closePrintJob} reprint={printJob.reprint} settings={printSettings} />
+        <PrintCardDialog
+            data={printJob.data}
+            onClose={closePrintJob}
+            onSend={async () => {
+              await sendToStation(printJob.attendeeId, printJob.data.qrToken);
+              pushPrintNotice(t("printing.scanner.sentToStation", { name: `${printJob.data.firstName} ${printJob.data.surname}` }));
+            }}
+            reprint={printJob.reprint}
+            settings={printSettings}
+            target={deviceMode === "station" ? "station" : "local"}
+          />
       ) : null}
 
       {expandedImage ? <ImageLightbox image={expandedImage} onClose={() => setExpandedImage(null)} /> : null}
